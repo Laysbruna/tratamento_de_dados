@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<!-- Versão standalone: CSS e JS embutidos para abrir corretamente mesmo pelo arquivo index.html. -->
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Operacional Labs · Sistema de Tratamento e Inteligência de Pesquisas</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/logo.svg">
+  <link rel="stylesheet" href="./styles/main.css">
+</head>
+<body class="theme-dark">
+<!-- ─── LOADING OVERLAY ────────────────────────────── -->
+<div class="loading-overlay" id="loading-overlay">
+  <div class="spinner"></div>
+  <div id="loading-text" style="color:var(--text-primary);font-size:14px;">Processando...</div>
+</div>
+
+<!-- ─── TOAST CONTAINER ────────────────────────────── -->
+<div class="toast-container" id="toast-container"></div>
+
+<!-- ─── CONFIRM MODAL ──────────────────────────────── -->
+<div class="modal-overlay" id="confirm-modal">
+  <div class="modal">
+    <div class="modal-title" id="confirm-title">Confirmar ação</div>
+    <div id="confirm-body" style="color:var(--text-secondary);font-size:13px;"></div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeConfirm(false)">Cancelar</button>
+      <button class="btn btn-danger" onclick="closeConfirm(true)">Confirmar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ─── LOGIN ─────────────────────────────────────────── -->
+<div id="login-screen">
+  <div class="login-box">
+    <div class="login-logo"><img class="brand-img" id="login-brand-img" alt="Logo Operacional Labs" onerror="this.style.display='none'"><span>Operacional Labs</span></div>
+    <div class="login-sub">v4.2.0 · INTELIGÊNCIA DE PESQUISAS</div>
+    <div class="login-title">Sistema de Tratamento e Inteligência de Pesquisas de Campo</div>
+    <div class="form-group">
+      <label>E-mail</label>
+      <input type="email" id="login-email" placeholder="E-mail" autocomplete="off">
+    </div>
+    <div class="form-group">
+      <label>Senha</label>
+      <input type="password" id="login-pass" placeholder="Senha" autocomplete="off">
+    </div>
+    <div style="display:flex;gap:8px;flex-direction:column;margin-top:6px;">
+      <button type="button" class="btn btn-secondary" onclick="fillOperationalLogin()" title="Preencher automaticamente o acesso operacional">⚡ Preenchimento automático</button>
+      <button class="btn-login" onclick="doLogin()">Entrar</button>
+    </div>
+    <div class="login-error" id="login-error">E-mail ou senha incorretos.</div>
+    <div class="login-foot">
+      <button class="theme-toggle" onclick="toggleTheme()" id="login-theme-btn">🌙 Tema escuro</button>
+    </div>
+  </div>
+</div>
+
+<!-- ─── APP ───────────────────────────────────────────── -->
+<div id="app">
+  <!-- TOPBAR -->
+  <div class="topbar">
+    <div class="topbar-logo"><img class="brand-img" id="topbar-brand-img" alt="Logo Operacional Labs" onerror="this.style.display='none'"><span>Operacional Labs</span></div>
+    <div class="topbar-sep">|</div>
+    <div class="topbar-title" id="topbar-project">Nenhuma base carregada</div>
+    <div class="topbar-actions">
+      <button class="theme-toggle" onclick="toggleTheme()" id="theme-btn" title="Alternar tema">🌙 Tema escuro</button>
+      <div class="topbar-user">
+        <div class="avatar" id="user-avatar">L</div>
+        <span id="user-name">Lays</span>
+        <span class="text-muted">· Analista</span>
+        <button class="btn-logout" onclick="doLogout()">Sair</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="main-layout">
+    <!-- SIDEBAR -->
+    <div class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-label">Fluxo principal</div>
+        <div class="nav-item active" onclick="nav('import')" id="nav-import"><span class="icon">📥</span> 1 · Importar</div>
+        <div class="nav-item" onclick="nav('treat')" id="nav-treat"><span class="icon">🧩</span> 2 · Tratar <span class="nav-badge" id="badge-cols" style="display:none">0</span></div>
+        <div class="nav-item" onclick="nav('review')" id="nav-review"><span class="icon">🔍</span> 3 · Revisar <span class="nav-badge" id="badge-review" style="display:none">0</span></div>
+        <div class="nav-item" onclick="nav('results')" id="nav-results"><span class="icon">📊</span> 4 · Resultados &amp; Inteligência</div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-label">Utilitários</div>
+        <div class="nav-item" onclick="nav('history')" id="nav-history"><span class="icon">📋</span> Histórico</div>
+        <div class="nav-item" onclick="nav('preferences')" id="nav-preferences"><span class="icon">📚</span> Preferências</div>
+        <div class="nav-item" onclick="exportBackup()"><span class="icon">💾</span> Backup JSON</div>
+      </div>
+      <div class="sidebar-section admin-only" id="sidebar-admin" style="display:none">
+        <div class="sidebar-label">Administração</div>
+        <div class="nav-item" onclick="nav('users')" id="nav-users"><span class="icon">👥</span> Acessos</div>
+        <div class="nav-item" onclick="nav('audit')" id="nav-audit"><span class="icon">🛡️</span> Auditoria</div>
+      </div>
+    </div>
+
+    <!-- CONTENT -->
+    <div class="content">
+      <!-- BANNER GLOBAL -->
+      <div class="auto-process-status" id="auto-process-status">
+        <span class="auto-dot" id="auto-process-dot"></span>
+        <span id="auto-process-text">Auto-processamento ativo · alterou, atualizou.</span>
+      </div>
+      <div class="reprocess-banner" id="reprocess-banner">
+        <span>⚠️ Auto-processamento desativado. Existem alterações pendentes.</span>
+        <button class="btn-reload" onclick="reprocessAll()">🔄 Recarregar resultados</button>
+      </div>
+
+      <!-- BARRA DE PROGRESSO + HUB (PPT) -->
+      <div class="flow-progress" id="flow-progress"></div>
+      <div class="hub-tabs" id="hub-tabs" style="display:none"></div>
+
+      <!-- ─── IMPORT ─── -->
+      <div class="page active" id="page-import">
+        <div class="page-header">
+          <div>
+            <div class="page-title">Importar Base de Dados</div>
+            <div class="page-subtitle">Cole, carregue CSV ou XLSX · detecção automática de encoding (UTF-8 / ISO-8859-1)</div>
+          </div>
+          <div class="page-actions">
+            <button class="btn btn-secondary btn-sm" onclick="importBackup()">📂 Importar Backup</button>
+            <button class="btn btn-danger btn-sm" onclick="clearAll()">🗑️ Limpar tudo</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title mb-2">⚙️ Opções de importação</div>
+          <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center;">
+            <label class="checkbox-inline"><input type="checkbox" id="opt-has-header" checked> Primeira linha é cabeçalho</label>
+            <label class="checkbox-inline"><input type="checkbox" id="opt-skip-blank" checked> Ignorar respostas em branco</label>
+            <label class="checkbox-inline"><input type="checkbox" id="opt-detect-multiple" checked> Detectar múltipla escolha desnormalizada (_M1, _M2…)</label>
+            <label class="checkbox-inline"><input type="checkbox" id="opt-detect-pricetest" checked> Detectar blocos de teste de preço</label>
+            <div class="control-group" style="min-width:160px">
+              <div class="control-label">Tipo de produto</div>
+              <select class="control-select" id="opt-product-type">
+                <option value="auto">Auto-detectar</option>
+                <option value="apartamento">Apartamento / Prédio</option>
+                <option value="lote">Lote</option>
+                <option value="lote-condominio">Lote em condomínio</option>
+                <option value="casa">Casa</option>
+                <option value="misto">Misto</option>
+                <option value="outro">Outro</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="import-tabs">
+            <div class="import-tab active" onclick="switchImportTab(0, this)">✏️ Colar do Excel</div>
+            <div class="import-tab" onclick="switchImportTab(1, this)">📄 CSV / XLSX</div>
+          </div>
+
+          <div class="import-tab-panel active" id="itab-0">
+            <div class="text-secondary mb-2">Copie células do Excel (Ctrl+C) e cole abaixo. Detecção automática de tab, ; ou ,</div>
+            <textarea class="paste-area" id="paste-input" placeholder="Cole aqui os dados do Excel..."></textarea>
+            <div class="btn-group mt-2">
+              <button class="btn" onclick="processPaste()">▶ Processar</button>
+              <button class="btn btn-secondary" onclick="document.getElementById('paste-input').value=''">Limpar</button>
+            </div>
+          </div>
+
+          <div class="import-tab-panel hidden" id="itab-1">
+            <div class="drop-zone" id="drop-zone" onclick="document.getElementById('file-input').click()" ondragover="onDragOver(event)" ondragleave="onDragLeave(event)" ondrop="onDrop(event)">
+              <div class="drop-zone-icon">📂</div>
+              <div class="drop-zone-text">Arraste um arquivo CSV ou XLSX</div>
+              <div class="drop-zone-hint">ou clique para selecionar — detecção automática de encoding e BOM</div>
+            </div>
+            <input type="file" id="file-input" accept=".csv,.xlsx,.xls,.xlsm" style="display:none" onchange="handleFileInput(event)">
+          </div>
+        </div>
+      </div>
+
+      <!-- ─── PREVIEW ─── -->
+      <div class="page" id="page-preview">
+        <div class="page-header">
+          <div>
+            <div class="page-title">Pré-visualização da Base</div>
+            <div class="page-subtitle">Confira a leitura, encoding, colunas detectadas e alertas</div>
+          </div>
+          <div class="page-actions">
+            <button class="btn btn-sm" onclick="nav('columns')">→ Selecionar colunas</button>
+          </div>
+        </div>
+        <div class="stats-grid" id="import-stats"></div>
+        <div class="card" id="preview-card">
+          <div id="import-alerts"></div>
+          <div class="table-container" style="max-height:380px;overflow-y:auto;">
+            <table id="preview-table"></table>
+          </div>
+          <div class="text-muted mt-2" id="preview-hint"></div>
+        </div>
+      </div>
+
+      <!-- ─── COLUMNS ─── -->
+      <div class="page" id="page-columns">
+        <div class="page-header">
+          <div>
+            <div class="page-title">Seleção de Colunas</div>
+            <div class="page-subtitle">Cada coluna é tratada de forma independente · classificação automática editável</div>
+          </div>
+          <div class="page-actions">
+            <button class="btn" onclick="nav('filters')">→ Configurar tratamentos</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">🗂️ Colunas disponíveis</div>
+            <div class="btn-group">
+              <button class="btn btn-secondary btn-sm" onclick="selectAllCols(true)">Selecionar todas</button>
+              <button class="btn btn-secondary btn-sm" onclick="selectAllCols(false)">Desmarcar todas</button>
+            </div>
+          </div>
+          <div class="col-chips" id="col-chips"></div>
+        </div>
+        <div class="card" id="col-info-card" style="display:none">
+          <div class="card-title mb-2">📊 Tipo detectado por coluna (clique para editar)</div>
+          <div id="col-info-list"></div>
+        </div>
+      </div>
+
+      <!-- ─── FILTERS ─── -->
+      <div class="page" id="page-filters">
+        <div class="page-header">
+          <div>
+            <div class="page-title">Tipos de Tratamento</div>
+            <div class="page-subtitle">Aplique um, vários ou todos os tipos de tratamento — em todas, uma ou várias colunas</div>
+          </div>
+          <div class="page-actions">
+            <button class="btn" onclick="processFilters()">Aplicar escopo e ver resultados</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title mb-2">🎯 Aplicar tratamentos em:</div>
+          <div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:14px;">
+            <label class="checkbox-inline"><input type="radio" name="filter-scope" value="all" checked> Todas as colunas selecionadas</label>
+            <label class="checkbox-inline"><input type="radio" name="filter-scope" value="multi"> Múltiplas colunas específicas</label>
+            <label class="checkbox-inline"><input type="radio" name="filter-scope" value="one"> Uma coluna específica</label>
+          </div>
+          <div id="filter-col-select" style="display:none;margin-bottom:14px;">
+            <select class="control-select" id="filter-one-col" style="max-width:340px;">
+              <option value="">— Selecione a coluna —</option>
+            </select>
+          </div>
+          <div id="filter-multi-select" style="display:none;margin-bottom:14px;">
+            <div class="col-chips" id="filter-multi-chips"></div>
+          </div>
+
+          <div class="filter-grid">
+            <div class="filter-card" onclick="toggleFilter('quantify', this)" id="fc-quantify"><div class="filter-card-check">✓</div><div class="filter-card-icon">📊</div><div class="filter-card-name">Quantificar respostas</div><div class="filter-card-desc">Conta, % e variantes para perguntas fechadas</div></div>
+            <div class="filter-card" onclick="toggleFilter('split', this)" id="fc-split"><div class="filter-card-check">✓</div><div class="filter-card-icon">✂️</div><div class="filter-card-name">Separar respostas múltiplas</div><div class="filter-card-desc">Divide por vírgula, ; e quebra de linha; barra/e só com regra</div></div>
+            <div class="filter-card" onclick="toggleFilter('fuzzy', this)" id="fc-fuzzy"><div class="filter-card-check">✓</div><div class="filter-card-icon">🔗</div><div class="filter-card-name">Juntar semelhantes</div><div class="filter-card-desc">Levenshtein/Jaro-Winkler com revisão manual</div></div>
+            <div class="filter-card" onclick="toggleFilter('money', this)" id="fc-money"><div class="filter-card-check">✓</div><div class="filter-card-icon">💰</div><div class="filter-card-name">Tratar dinheiro</div><div class="filter-card-desc">R$, mil, intervalos, agrupamento digitável</div></div>
+            <div class="filter-card" onclick="toggleFilter('age', this)" id="fc-age"><div class="filter-card-check">✓</div><div class="filter-card-icon">🎂</div><div class="filter-card-name">Tratar idade</div><div class="filter-card-desc">"30 anos", "30 a 39", faixas configuráveis</div></div>
+            <div class="filter-card" onclick="toggleFilter('blanks', this)" id="fc-blanks"><div class="filter-card-check">✓</div><div class="filter-card-icon">🚫</div><div class="filter-card-name">Ignorar brancos</div><div class="filter-card-desc">Vazios, "-", "n/a", "não respondeu"…</div></div>
+          </div>
+
+          <!-- Configurações específicas -->
+          <div class="card" id="cfg-split" style="display:none;margin-top:14px;background:var(--bg-primary)">
+            <div class="card-title mb-2">✂️ Configurações — Separar respostas</div>
+            <div style="display:flex;gap:14px;flex-wrap:wrap;">
+              <label class="checkbox-inline"><input type="radio" name="split-mode" value="all" checked> Contar todas (incluindo repetidas)</label>
+              <label class="checkbox-inline"><input type="radio" name="split-mode" value="unique"> Contar uma vez por respondente</label>
+            </div>
+            <div class="text-muted mt-2" style="font-size:11px;">Separação automática segura: <code>,</code> <code>;</code> e quebra de linha. Barra <code>/</code>, <code>+</code>, ponto e palavra <code>e</code> devem ser usadas somente via regra explícita no Editor.</div>
+          </div>
+          <div class="card" id="cfg-fuzzy" style="display:none;margin-top:14px;background:var(--bg-primary)">
+            <div class="card-title mb-2">🔗 Configurações — Similaridade</div>
+            <div class="control-group" style="max-width:300px;">
+              <div class="control-label">Sensibilidade</div>
+              <select class="control-select" id="fuzzy-sensitivity">
+                <option value="low">Baixa — apenas quase idênticas</option>
+                <option value="medium" selected>Média — pequenas diferenças de escrita</option>
+                <option value="high">Alta — sugere mais agrupamentos (revisão obrigatória)</option>
+              </select>
+            </div>
+            <div class="text-muted mt-2" style="font-size:11px;">Não junta automaticamente: Sim/Não · Comprar/Alugar · Novo/Usado · Casa/Apartamento · Ótimo/Ruim · Perto/Longe · etc.</div>
+          </div>
+          <div class="card" id="cfg-blanks" style="display:none;margin-top:14px;background:var(--bg-primary)">
+            <div class="card-title mb-2">🚫 Tratamento de "Não sei" / "Não soube responder"</div>
+            <div style="display:flex;gap:14px;flex-wrap:wrap;">
+              <label class="checkbox-inline"><input type="radio" name="dontknow-mode" value="ignore"> Ignorar (não conta)</label>
+              <label class="checkbox-inline"><input type="radio" name="dontknow-mode" value="keep" checked> Manter como resposta válida</label>
+              <label class="checkbox-inline"><input type="radio" name="dontknow-mode" value="separate"> Separar em categoria própria</label>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ─── RULES ─── -->
+      <div class="page" id="page-rules">
+        <div class="page-header">
+          <div>
+            <div class="page-title">Regras Permanentes</div>
+            <div class="page-subtitle">De · Para · Escopo · Coluna · Status — aplicadas automaticamente</div>
+          </div>
+          <div class="page-actions">
+            <button class="btn btn-sm" onclick="openNewRuleModal()">＋ Nova regra</button>
+          </div>
+        </div>
+        <div class="card">
+          <div id="rules-list"><div class="text-muted">Nenhuma regra criada ainda.</div></div>
+        </div>
+      </div>
+
+      <!-- ─── GROUPING ─── -->
+      <div class="page" id="page-grouping">
+        <div class="page-header">
+          <div>
+            <div class="page-title">Agrupamento Numérico Configurável</div>
+            <div class="page-subtitle">Defina o tamanho do agrupamento (R$, anos, m², notas) por coluna</div>
+          </div>
+          <div class="page-actions">
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title mb-2">⚙️ Configurar agrupamento por coluna</div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;">
+            <div class="control-group">
+              <div class="control-label">Coluna</div>
+              <select class="control-select" id="grp-col"></select>
+            </div>
+            <div class="control-group">
+              <div class="control-label">Tamanho do agrupamento</div>
+              <input type="number" min="1" class="control-input" id="grp-size" placeholder="ex: 5000, 100, 10">
+            </div>
+            <div class="control-group">
+              <div class="control-label">Unidade</div>
+              <select class="control-select" id="grp-unit">
+                <option value="money">R$</option>
+                <option value="age">anos</option>
+                <option value="area">m²</option>
+                <option value="score">nota</option>
+                <option value="number">número</option>
+              </select>
+            </div>
+            <div class="control-group">
+              <div class="control-label">Início</div>
+              <select class="control-select" id="grp-start">
+                <option value="auto">Auto (menor valor)</option>
+                <option value="zero">Começar do zero</option>
+                <option value="custom">Valor inicial customizado</option>
+              </select>
+            </div>
+            <div class="control-group" id="grp-start-custom-wrap" style="display:none">
+              <div class="control-label">Valor inicial</div>
+              <input type="number" class="control-input" id="grp-start-value" placeholder="0">
+            </div>
+          </div>
+          <div class="btn-group mt-3">
+            <button class="btn" onclick="addGroupingSetting()">➕ Adicionar / Atualizar</button>
+            <button class="btn btn-secondary btn-sm" onclick="addGroupingSettingPermanent()">📌 Salvar como permanente</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title mb-2">📋 Configurações ativas</div>
+          <div id="grouping-list"><div class="text-muted">Nenhum agrupamento configurado.</div></div>
+        </div>
+      </div>
+
+      <!-- ─── REVIEW ─── -->
+      <div class="page" id="page-review">
+        <div class="page-header">
+          <div>
+            <div class="page-title">Revisão de Agrupamentos</div>
+            <div class="page-subtitle">Ordenados por confiança · aceite por faixa, individualmente ou todos</div>
+          </div>
+          <div class="page-actions">
+            <button class="btn btn-success btn-sm" onclick="acceptAllSuggestions()">✓ Aceitar todos</button>
+            <button class="btn btn-danger btn-sm" onclick="rejectAllSuggestions()">✗ Recusar todos</button>
+          </div>
+        </div>
+        <div id="review-container"><div class="alert alert-info">Execute o filtro "Juntar semelhantes" para ver sugestões.</div></div>
+        <div id="review-editor-inline"></div>
+      </div>
+
+      <!-- ─── EDITOR ─── -->
+      <div class="page" id="page-editor">
+        <div class="page-header">
+          <div>
+            <div class="page-title">Editor de Agrupamentos</div>
+            <div class="page-subtitle">Renomear · juntar · separar · ignorar · mover · criar regra</div>
+          </div>
+          <div class="page-actions">
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title mb-2">📋 Coluna para editar</div>
+          <select class="control-select" id="editor-col-select" onchange="loadEditorCol()" style="max-width:340px;">
+            <option value="">— Selecione a coluna —</option>
+          </select>
+        </div>
+        <div id="editor-container"></div>
+      </div>
+
+      <!-- ─── RESULTS ─── -->
+      <div class="page" id="page-results">
+        <div class="page-header">
+          <div>
+            <div class="page-title">Resultados do Tratamento</div>
+            <div class="page-subtitle">Respostas quantificadas por coluna · agrupamento por valor final</div>
+          </div>
+          <div class="page-actions">
+            <button class="btn btn-secondary btn-sm" onclick="exportResults('csv')">📤 CSV</button>
+            <button class="btn btn-secondary btn-sm" onclick="exportResults('xlsx')">📊 XLSX</button>
+          </div>
+        </div>
+        <div id="results-container"><div class="alert alert-info">Configure o tratamento para visualizar os resultados.</div></div>
+      </div>
+
+      <!-- ─── PIVOT ─── -->
+      <div class="page" id="page-pivot">
+        <div class="page-header">
+          <div>
+            <div class="page-title">Tabela Dinâmica</div>
+            <div class="page-subtitle">Cruze duas variáveis com Contagem · % · Soma · Média · Mediana · Min · Max</div>
+          </div>
+          <div class="page-actions">
+            <button class="btn btn-secondary btn-sm" onclick="exportPivot('csv')">📤 CSV</button>
+            <button class="btn btn-secondary btn-sm" onclick="exportPivot('xlsx')">📊 XLSX</button>
+            <button class="btn btn-secondary btn-sm" onclick="exportPivot('png')">🖼️ PNG</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title mb-2">⚙️ Configurar cruzamento</div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;">
+            <div class="control-group"><div class="control-label">Linha</div><select class="control-select" id="pivot-row"></select></div>
+            <div class="control-group"><div class="control-label">Coluna</div><select class="control-select" id="pivot-col"></select></div>
+            <div class="control-group"><div class="control-label">Cálculo</div>
+              <select class="control-select" id="pivot-val">
+                <option value="count">Contagem</option>
+                <option value="pct_total">% do Total</option>
+                <option value="pct_row">% da Linha</option>
+                <option value="pct_col">% da Coluna</option>
+                <option value="sum">Soma (numérico)</option>
+                <option value="mean">Média</option>
+                <option value="median">Mediana</option>
+                <option value="min">Mínimo</option>
+                <option value="max">Máximo</option>
+              </select>
+            </div>
+            <div class="control-group"><div class="control-label">Campo numérico (para soma/média/etc)</div><select class="control-select" id="pivot-numfield"><option value="">—</option></select></div>
+          </div>
+          <div class="btn-group mt-3"><button class="btn" onclick="buildPivot()">▶ Gerar Tabela</button></div>
+        </div>
+        <div class="card" id="pivot-result" style="display:none">
+          <div class="card-header"><div class="card-title">📊 Resultado</div></div>
+          <div class="pivot-table" id="pivot-table-container"></div>
+        </div>
+      </div>
+
+      <!-- ─── CHARTS ─── -->
+      <div class="page" id="page-charts">
+        <div class="page-header">
+          <div>
+            <div class="page-title">Gráficos</div>
+            <div class="page-subtitle">Coluna 2D · Barras · Pizza · Linha · Empilhadas · Ranking · Média</div>
+          </div>
+          <div class="page-actions">
+            <button class="btn btn-secondary btn-sm" onclick="exportChart('png')">📷 PNG</button>
+            <button class="btn btn-secondary btn-sm" onclick="exportChart('jpeg')">🖼️ JPEG</button>
+            <button class="btn btn-secondary btn-sm" onclick="exportChartSVG()">🎨 SVG</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title mb-2">⚙️ Configurar gráfico</div>
+          <div class="chart-controls">
+            <div class="control-group"><div class="control-label">Coluna</div><select class="control-select" id="chart-col" onchange="updateChart()"></select></div>
+            <div class="control-group"><div class="control-label">Tipo</div>
+              <select class="control-select" id="chart-type" onchange="updateChart()">
+                <option value="bar">Coluna 2D</option>
+                <option value="horizontalBar">Barras horizontais</option>
+                <option value="pie">Pizza</option>
+                <option value="doughnut">Rosca</option>
+                <option value="line">Linha</option>
+                <option value="ranking">Ranking</option>
+              </select>
+            </div>
+            <div class="control-group"><div class="control-label">Métrica</div>
+              <select class="control-select" id="chart-metric" onchange="updateChart()">
+                <option value="count">Quantidade</option>
+                <option value="pct">Percentual</option>
+              </select>
+            </div>
+            <div class="control-group"><div class="control-label">Cor base</div><input type="color" id="chart-color" value="#4f7ef8" onchange="updateChart()"></div>
+            <div class="control-group"><div class="control-label">Título</div><input class="control-input" id="chart-title" oninput="updateChart()" placeholder="Título"></div>
+            <div class="control-group"><div class="control-label">Tamanho fonte título</div><input type="range" id="chart-title-size" min="10" max="32" value="16" oninput="updateChart()"></div>
+            <div class="control-group"><div class="control-label">Largura</div><input type="range" id="chart-width" min="400" max="1200" value="900" oninput="updateChart()"></div>
+            <div class="control-group"><div class="control-label">Altura</div><input type="range" id="chart-height" min="240" max="700" value="440" oninput="updateChart()"></div>
+            <div class="control-group"><div class="control-label">Rotação rótulos</div>
+              <select class="control-select" id="chart-rotation" onchange="updateChart()">
+                <option value="0">0°</option><option value="-30">30°</option><option value="-45">45°</option><option value="-90">90°</option>
+              </select>
+            </div>
+            <div class="control-group"><div class="control-label">Mostrar rótulos</div>
+              <select class="control-select" id="chart-show-labels" onchange="updateChart()"><option value="1">Sim</option><option value="0">Não</option></select>
+            </div>
+            <div class="control-group"><div class="control-label">Mostrar legenda</div>
+              <select class="control-select" id="chart-show-legend" onchange="updateChart()"><option value="0">Não</option><option value="1">Sim</option></select>
+            </div>
+            <div class="control-group"><div class="control-label">Grade</div>
+              <select class="control-select" id="chart-show-grid" onchange="updateChart()"><option value="1">Sim</option><option value="0">Não</option></select>
+            </div>
+          </div>
+        </div>
+        <div class="chart-wrapper">
+          <canvas id="main-chart" style="max-height:600px;"></canvas>
+          <div class="text-muted mt-2" id="chart-no-data" style="text-align:center;padding:30px 0;">Selecione uma coluna processada para gerar o gráfico.</div>
+        </div>
+      </div>
+
+      <!-- ─── PRICE TEST ─── -->
+      <div class="page" id="page-pricetest">
+        <div class="page-header">
+          <div>
+            <div class="page-title">Teste de Preço</div>
+            <div class="page-subtitle">Detecção automática de blocos · cálculo simples ou cumulativo</div>
+          </div>
+          <div class="page-actions">
+            <button class="btn btn-secondary btn-sm" onclick="addPriceTestBlock()">➕ Bloco manual</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title mb-2">⚙️ Modo de cálculo</div>
+          <div style="display:flex;gap:14px;flex-wrap:wrap;">
+            <label class="checkbox-inline"><input type="radio" name="pt-mode" value="simple"> Simples (cada preço isolado)</label>
+            <label class="checkbox-inline"><input type="radio" name="pt-mode" value="classic" checked> Cumulativo clássico (aceitou aqui ou em preço maior)</label>
+            <label class="checkbox-inline"><input type="radio" name="pt-mode" value="lastyes"> Último "sim" do respondente (menor preço aceito)</label>
+          </div>
+        </div>
+        <div id="pricetest-container"><div class="alert alert-info">Importe a base — blocos serão detectados automaticamente.</div></div>
+      </div>
+
+      <!-- ─── READING ─── -->
+      <div class="page" id="page-reading">
+        <div class="page-header">
+          <div>
+            <div class="page-title">Leitura Estratégica</div>
+            <div class="page-subtitle">Inteligência de demanda gerada automaticamente</div>
+          </div>
+          <div class="page-actions">
+          </div>
+        </div>
+        <div id="reading-container"><div class="alert alert-info">Importe e trate a base para gerar a leitura.</div></div>
+      </div>
+
+      <!-- ─── SCORE ─── -->
+      <div class="page" id="page-score">
+        <div class="page-header">
+          <div>
+            <div class="page-title">Score de Atratividade</div>
+            <div class="page-subtitle">0 a 100 · Intenção 25 · Preço 20 · Renda/Preço 15 · Perfil 10 · Metragem 10 · Localização 10 · Atributos 10</div>
+          </div>
+          <div class="page-actions">
+          </div>
+        </div>
+        <div id="score-container"><div class="alert alert-info">Importe e trate a base para calcular o score.</div></div>
+      </div>
+
+      <!-- ─── SUGGESTIONS ─── -->
+      <div class="page" id="page-suggestions">
+        <div class="page-header">
+          <div>
+            <div class="page-title">Sugestões de Produto</div>
+            <div class="page-subtitle">Recomendações com base nos dados tratados</div>
+          </div>
+          <div class="page-actions">
+          </div>
+        </div>
+        <div id="suggestions-container"><div class="alert alert-info">Importe e trate a base para gerar sugestões.</div></div>
+      </div>
+
+      <!-- ─── HISTORY ─── -->
+      <div class="page" id="page-history">
+        <div class="page-header">
+          <div>
+            <div class="page-title">Histórico de Alterações</div>
+            <div class="page-subtitle">Registro completo · ação · valor original/novo · coluna · data/hora</div>
+          </div>
+          <div class="page-actions">
+            <button class="btn btn-secondary btn-sm" onclick="undoLastAction()">↶ Desfazer última</button>
+            <button class="btn btn-danger btn-sm" onclick="clearHistory()">Limpar</button>
+          </div>
+        </div>
+        <div class="card"><div id="history-list"><div class="text-muted">Nenhuma ação registrada.</div></div></div>
+      </div>
+
+      <!-- ─── QUALITY ─── -->
+      <div class="page" id="page-quality">
+        <div class="page-header">
+          <div>
+            <div class="page-title">Qualidade da Base</div>
+            <div class="page-subtitle">Vazias · inválidas · unicidade · padronização · duplicidades</div>
+          </div>
+          <div class="page-actions">
+          </div>
+        </div>
+        <div id="quality-container"><div class="alert alert-info">Importe uma base para analisar.</div></div>
+      </div>
+
+      <!-- ─── PREFERÊNCIAS DE TRATAMENTO ─── -->
+      <div class="page" id="page-preferences">
+        <div class="page-header">
+          <div>
+            <div class="page-title">Preferências de Tratamento</div>
+            <div class="page-subtitle">Reutilize regras, agrupamentos e dicionários em pesquisas futuras</div>
+          </div>
+          <div class="page-actions">
+            <button class="btn btn-secondary btn-sm" onclick="importPreferences()">📂 Importar</button>
+            <button class="btn btn-secondary btn-sm" onclick="exportPreferences()">📤 Exportar</button>
+            <button class="btn btn-sm" onclick="openSavePreferenceModal()">➕ Salvar atuais como preferência</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title mb-2">🔍 Filtros</div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;">
+            <div class="control-group">
+              <div class="control-label">Buscar</div>
+              <input class="control-input" id="pref-search" placeholder="Nome, regra, coluna..." oninput="renderPreferencesList()">
+            </div>
+            <div class="control-group">
+              <div class="control-label">Tipo</div>
+              <select class="control-select" id="pref-filter-type" onchange="renderPreferencesList()">
+                <option value="">Todos</option>
+                <option value="rule">Regra textual</option>
+                <option value="grouping">Agrupamento numérico</option>
+                <option value="manualGroup">Agrupamento manual</option>
+                <option value="abbrev">Abreviações</option>
+                <option value="package">Pacote completo</option>
+              </select>
+            </div>
+            <div class="control-group">
+              <div class="control-label">Escopo</div>
+              <select class="control-select" id="pref-filter-scope" onchange="renderPreferencesList()">
+                <option value="">Todos</option>
+                <option value="global">Global</option>
+                <option value="product">Por produto</option>
+                <option value="question">Por tipo de pergunta</option>
+                <option value="project">Projeto específico</option>
+              </select>
+            </div>
+            <div class="control-group">
+              <div class="control-label">Produto</div>
+              <select class="control-select" id="pref-filter-product" onchange="renderPreferencesList()">
+                <option value="">Todos</option>
+                <option value="apartamento">Apartamento</option>
+                <option value="lote">Lote</option>
+                <option value="casa">Casa</option>
+                <option value="misto">Misto</option>
+                <option value="outro">Outro</option>
+              </select>
+            </div>
+            <div class="control-group">
+              <div class="control-label">Status</div>
+              <select class="control-select" id="pref-filter-active" onchange="renderPreferencesList()">
+                <option value="">Todos</option>
+                <option value="active">Ativas</option>
+                <option value="inactive">Inativas</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div id="preferences-list"></div>
+      </div>
+
+      <!-- ─── ADMINISTRAÇÃO DE ACESSOS ─── -->
+      <div class="page admin-only" id="page-users">
+        <div class="page-header">
+          <div>
+            <div class="page-title">Administração de Acessos</div>
+            <div class="page-subtitle">Apenas administradores · criar, editar, desativar e definir perfis</div>
+          </div>
+          <div class="page-actions">
+            <button class="btn btn-sm" onclick="openNewUserModal()">➕ Novo usuário</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title mb-2">👥 Usuários cadastrados</div>
+          <div id="users-list"></div>
+        </div>
+      </div>
+
+      <!-- ─── AUDITORIA ─── -->
+      <div class="page admin-only" id="page-audit">
+        <div class="page-header">
+          <div>
+            <div class="page-title">Auditoria</div>
+            <div class="page-subtitle">Apenas administradores · registro de alterações importantes</div>
+          </div>
+          <div class="page-actions">
+            <button class="btn btn-secondary btn-sm" onclick="exportAuditLog()">📤 Exportar log</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title mb-2">🔍 Filtros</div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;">
+            <div class="control-group">
+              <div class="control-label">Buscar</div>
+              <input class="control-input" id="audit-search" placeholder="Ação, usuário, entidade..." oninput="renderAuditList()">
+            </div>
+            <div class="control-group">
+              <div class="control-label">Ação</div>
+              <select class="control-select" id="audit-filter-action" onchange="renderAuditList()">
+                <option value="">Todas</option>
+                <option value="user">Usuários</option>
+                <option value="rule">Regras</option>
+                <option value="preference">Preferências</option>
+                <option value="export">Exportações</option>
+                <option value="reprocess">Reprocessamentos</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div id="audit-list"></div>
+        </div>
+      </div>
+
+    </div><!-- /content -->
+  </div><!-- /main-layout -->
+</div><!-- /app -->
+
+<!-- New Rule Modal -->
+<div class="modal-overlay" id="rule-modal">
+  <div class="modal" style="max-width:480px">
+    <div class="modal-title">Nova Regra Permanente</div>
+    <div class="form-group"><label>De (resposta original)</label><input class="control-input" id="rule-from" style="width:100%"></div>
+    <div class="form-group"><label>Para (resposta tratada)</label><input class="control-input" id="rule-to" style="width:100%"></div>
+    <div class="form-group"><label>Escopo</label>
+      <select class="control-select" id="rule-scope" style="width:100%" onchange="onRuleScopeChange()">
+        <option value="column">Apenas uma coluna</option>
+        <option value="multi">Múltiplas colunas selecionadas</option>
+        <option value="project">Projeto atual (todas as colunas)</option>
+        <option value="global">Global (todos os projetos)</option>
+      </select>
+    </div>
+    <div class="form-group" id="rule-col-wrap"><label>Coluna</label><select class="control-select" id="rule-col" style="width:100%"></select></div>
+    <div class="form-group" id="rule-multi-wrap" style="display:none"><label>Colunas</label><div class="col-chips" id="rule-multi-chips" style="max-height:200px;overflow-y:auto"></div></div>
+    <div class="form-group"><label>Ação</label>
+      <select class="control-select" id="rule-action" style="width:100%">
+        <option value="rename">Renomear / agrupar</option>
+        <option value="ignore">Ignorar resposta</option>
+      </select>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeRuleModal()">Cancelar</button>
+      <button class="btn" onclick="saveNewRule()">Salvar regra</button>
+    </div>
+  </div>
+</div>
+
+<!-- New User Modal (admin only) -->
+<div class="modal-overlay" id="user-modal">
+  <div class="modal" style="max-width:480px">
+    <div class="modal-title" id="user-modal-title">Novo Usuário</div>
+    <input type="hidden" id="user-edit-id" value="">
+    <div class="form-group"><label>Nome</label><input class="control-input" id="user-name-input" style="width:100%" autocomplete="off"></div>
+    <div class="form-group"><label>E-mail</label><input class="control-input" id="user-email-input" type="email" style="width:100%" autocomplete="off"></div>
+    <div class="form-group"><label>Senha (deixe em branco para não alterar)</label><input class="control-input" id="user-pass-input" type="password" style="width:100%" autocomplete="new-password"></div>
+    <div class="form-group"><label>Perfil</label>
+      <select class="control-select" id="user-role-input" style="width:100%">
+        <option value="Administrador">Administrador</option>
+        <option value="Analista" selected>Analista</option>
+        <option value="Visualizador">Visualizador</option>
+      </select>
+    </div>
+    <div class="form-group"><label>Status</label>
+      <select class="control-select" id="user-status-input" style="width:100%">
+        <option value="active">Ativo</option>
+        <option value="inactive">Inativo</option>
+      </select>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeUserModal()">Cancelar</button>
+      <button class="btn" onclick="saveUser()">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Save Preference Modal -->
+<div class="modal-overlay" id="save-pref-modal">
+  <div class="modal" style="max-width:520px">
+    <div class="modal-title">Salvar como Preferência de Tratamento</div>
+    <div class="form-group"><label>Nome da preferência</label><input class="control-input" id="pref-name-input" style="width:100%" placeholder="Ex: Padrões Itauna"></div>
+    <div class="form-group"><label>Descrição</label><input class="control-input" id="pref-desc-input" style="width:100%" placeholder="O que esta preferência faz?"></div>
+    <div class="form-group"><label>Tipo</label>
+      <select class="control-select" id="pref-type-input" style="width:100%">
+        <option value="package">Pacote completo (regras + agrupamentos + dicionário)</option>
+        <option value="rule">Apenas regras</option>
+        <option value="grouping">Apenas agrupamentos numéricos</option>
+        <option value="manualGroup">Apenas agrupamentos manuais</option>
+        <option value="abbrev">Apenas dicionário de abreviações</option>
+      </select>
+    </div>
+    <div class="form-group"><label>Escopo</label>
+      <select class="control-select" id="pref-scope-input" style="width:100%">
+        <option value="global">Global (qualquer pesquisa)</option>
+        <option value="product">Por tipo de produto</option>
+        <option value="question">Por tipo de pergunta</option>
+        <option value="project">Só este projeto</option>
+      </select>
+    </div>
+    <div class="form-group"><label>Produto associado (opcional)</label>
+      <select class="control-select" id="pref-product-input" style="width:100%">
+        <option value="">—</option>
+        <option value="apartamento">Apartamento</option>
+        <option value="lote">Lote</option>
+        <option value="casa">Casa</option>
+        <option value="misto">Misto</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="checkbox-inline"><input type="checkbox" id="pref-autoapply-input"> Aplicar automaticamente em pesquisas futuras compatíveis</label>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeSavePreferenceModal()">Cancelar</button>
+      <button class="btn" onclick="saveCurrentAsPreference()">Salvar preferência</button>
+    </div>
+  </div>
+</div>
+
+<!-- Found Preferences Modal -->
+<div class="modal-overlay" id="found-pref-modal">
+  <div class="modal" style="max-width:680px;max-height:80vh;overflow-y:auto">
+    <div class="modal-title">Preferências encontradas</div>
+    <div id="found-pref-summary" class="text-secondary" style="font-size:13px;margin-bottom:12px"></div>
+    <div id="found-pref-list"></div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeFoundPreferences()">Ignorar por enquanto</button>
+      <button class="btn btn-secondary" onclick="applySelectedPreferences()">Aplicar selecionadas</button>
+      <button class="btn" onclick="applyAllPreferences()">Aplicar todas</button>
+    </div>
+  </div>
+</div>
+<script src="./vendor/chart.umd.min.js"></script>
+<script src="./vendor/xlsx.full.min.js"></script>
+<script src="./scripts/core/01-state.js"></script>
+<script src="./scripts/core/02-auth-storage.js"></script>
+<script src="./scripts/core/03-navigation-utils.js"></script>
+<script src="./scripts/import/10-import.js"></script>
+<script src="./scripts/processing/20-processing.js"></script>
+<script src="./scripts/ui/30-ui-base.js"></script>
+<script src="./scripts/ui/31-filters-results-review-editor.js"></script>
+<script src="./scripts/ui/32-history-rules-grouping.js"></script>
+<script src="./scripts/analysis/40-pivot.js"></script>
+<script src="./scripts/analysis/41-charts.js"></script>
+<script src="./scripts/analysis/42-price-test.js"></script>
+<script src="./scripts/analysis/43-reading.js"></script>
+<script src="./scripts/analysis/44-score.js"></script>
+<script src="./scripts/analysis/45-suggestions.js"></script>
+<script src="./scripts/analysis/46-quality-exports.js"></script>
+<script src="./scripts/tools/50-searchable-select.js"></script>
+<script src="./scripts/tools/51-result-copy.js"></script>
+<script src="./scripts/admin/52-users.js"></script>
+<script src="./scripts/preferences/53-preferences.js"></script>
+<script src="./scripts/admin/54-audit.js"></script>
+</body>
+</html>
